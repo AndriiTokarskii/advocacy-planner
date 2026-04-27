@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Планувальник адвокаційної кампанії</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f4f0; color: #1a1a18; min-height: 100vh; }
+
+.app { max-width: 760px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+.header { margin-bottom: 2rem; }
+.header h1 { font-size: 24px; font-weight: 600; margin-bottom: 6px; }
+.header p { font-size: 14px; color: #6b6a67; }
+
+.progress-bar { height: 4px; background: #dddcda; border-radius: 2px; margin-bottom: 1.5rem; }
+.progress-fill { height: 100%; border-radius: 2px; background: #1a1a18; transition: width 0.3s ease; }
+
+.steps-nav { display: flex; gap: 6px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.step-btn { padding: 6px 14px; border-radius: 20px; border: 1px solid #dddcda; background: transparent; font-size: 13px; cursor: pointer; color: #6b6a67; transition: all 0.15s; }
+.step-btn:hover { border-color: #888; color: #1a1a18; }
+.step-btn.active { background: #1a1a18; color: #fff; border-color: #1a1a18; }
+.step-btn.done::after { content: ' ✓'; color: #3a7d52; }
+
+.card { background: #fff; border: 1px solid #e8e7e3; border-radius: 12px; padding: 1.25rem; margin-bottom: 16px; }
+
+.field { margin-bottom: 14px; }
+.field:last-child { margin-bottom: 0; }
+label { font-size: 13px; color: #6b6a67; display: block; margin-bottom: 6px; font-weight: 500; }
+input[type="text"], textarea, select {
+  width: 100%; padding: 9px 12px;
+  border: 1px solid #dddcda; border-radius: 8px;
+  background: #faf9f7; color: #1a1a18;
+  font-size: 14px; font-family: inherit;
+  resize: vertical; transition: border-color 0.15s;
+}
+input:focus, textarea:focus, select:focus { outline: none; border-color: #1a1a18; background: #fff; }
+textarea { min-height: 80px; line-height: 1.6; }
+
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.tag-group { margin-top: 10px; }
+.tag-label { font-size: 13px; color: #6b6a67; font-weight: 500; margin-bottom: 8px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag {
+  padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer;
+  border: 1px solid #dddcda; color: #6b6a67; background: transparent;
+  transition: all 0.12s; user-select: none;
+}
+.tag:hover { border-color: #888; color: #1a1a18; }
+.tag.selected { background: #f0f7f3; color: #2a6b45; border-color: #7ec8a0; font-weight: 500; }
+
+.ai-btn {
+  width: 100%; padding: 11px 16px; border-radius: 8px;
+  border: 1px solid #dddcda; background: #faf9f7;
+  color: #1a1a18; font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: all 0.15s; font-family: inherit;
+}
+.ai-btn:hover { border-color: #1a1a18; background: #fff; }
+.ai-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.output-box {
+  background: #faf9f7; border: 1px solid #e8e7e3;
+  border-radius: 10px; padding: 1rem 1.25rem;
+  font-size: 14px; line-height: 1.7; white-space: pre-wrap;
+  margin-top: 12px; min-height: 80px; display: none;
+}
+.output-box.loading { color: #6b6a67; font-style: italic; }
+
+.section-title { font-size: 12px; font-weight: 600; color: #6b6a67; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 12px; }
+
+.nav-btns { display: flex; gap: 8px; margin-top: 1.5rem; }
+.nav-btn { padding: 10px 20px; border-radius: 8px; border: 1px solid #dddcda; background: transparent; font-size: 14px; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+.nav-btn:hover { border-color: #888; }
+.nav-btn.primary { background: #1a1a18; color: #fff; border-color: #1a1a18; }
+.nav-btn.primary:hover { opacity: 0.85; }
+
+.step-content { display: none; }
+.step-content.active { display: block; }
+
+.spinner { width: 15px; height: 15px; border: 2px solid #dddcda; border-top-color: #1a1a18; border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 540px) { .row2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>🎯 Планувальник адвокаційної кампанії</h1>
+    <p>ШІ-асистент для розробки стратегії, меседжів і плану дій</p>
+  </div>
+
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill" style="width: 20%"></div>
+  </div>
+
+  <div class="steps-nav">
+    <button class="step-btn active" onclick="goStep(0)">1. Проблема</button>
+    <button class="step-btn" onclick="goStep(1)">2. Аудиторія</button>
+    <button class="step-btn" onclick="goStep(2)">3. Цілі</button>
+    <button class="step-btn" onclick="goStep(3)">4. Стратегія</button>
+    <button class="step-btn" onclick="goStep(4)">5. Повний план</button>
+  </div>
+
+  <!-- Step 0 -->
+  <div class="step-content active" id="step-0">
+    <div class="section-title">Опис проблеми</div>
+    <div class="card">
+      <div class="field">
+        <label>Яку проблему хочете вирішити?</label>
+        <textarea id="problem" placeholder="Наприклад: відсутність фінансування місцевих культурних центрів, забруднення річки, відсутність пандусів у громадських будівлях..."></textarea>
+      </div>
+      <div class="tag-group">
+        <div class="tag-label">Сфера кампанії</div>
+        <div class="tags" id="domainTags">
+          <span class="tag" onclick="toggleTag(this,'domain')">Довкілля</span>
+          <span class="tag" onclick="toggleTag(this,'domain')">Права людини</span>
+          <span class="tag" onclick="toggleTag(this,'domain')">Освіта</span>
+          <span class="tag" onclick="toggleTag(this,'domain')">Охорона здоров'я</span>
+          <span class="tag" onclick="toggleTag(this,'domain')">Соціальний захист</span>
+          <span class="tag" onclick="toggleTag(this,'domain')">Культура</span>
+          <span class="tag" onclick="toggleTag(this,'domain')">Місцеве самоврядування</span>
+          <span class="tag" onclick="toggleTag(this,'domain')">Цифрові права</span>
+          <span class="tag" onclick="toggleTag(this,'domain')">Ветеранські питання</span>
+        </div>
+      </div>
+      <div class="tag-group">
+        <div class="tag-label">Географічний масштаб</div>
+        <div class="tags">
+          <span class="tag" onclick="toggleTag(this,'scale')">Локальний</span>
+          <span class="tag" onclick="toggleTag(this,'scale')">Регіональний</span>
+          <span class="tag" onclick="toggleTag(this,'scale')">Національний</span>
+          <span class="tag" onclick="toggleTag(this,'scale')">Міжнародний</span>
+        </div>
+      </div>
+    </div>
+    <button class="ai-btn" onclick="runAI('problem')">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.2"/><path d="M8 5v4M8 11v.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      Проаналізувати проблему з ШІ
+    </button>
+    <div id="problemOutput" class="output-box"></div>
+  </div>
+
+  <!-- Step 1 -->
+  <div class="step-content" id="step-1">
+    <div class="section-title">Цільова аудиторія та стейкхолдери</div>
+    <div class="card">
+      <div class="field">
+        <label>Хто є ключовими стейкхолдерами?</label>
+        <textarea id="stakeholders" placeholder="Місцева рада, жителі мікрорайону, бізнес-спільнота, медіа..."></textarea>
+      </div>
+      <div class="field">
+        <label>Особи, що приймають рішення (ЛПР)</label>
+        <input type="text" id="decisionMakers" placeholder="Міський голова, депутати, директор департаменту...">
+      </div>
+      <div class="tag-group">
+        <div class="tag-label">Можливі союзники</div>
+        <div class="tags">
+          <span class="tag" onclick="toggleTag(this,'ally')">НКО та ГО</span>
+          <span class="tag" onclick="toggleTag(this,'ally')">Академічна спільнота</span>
+          <span class="tag" onclick="toggleTag(this,'ally')">Журналісти</span>
+          <span class="tag" onclick="toggleTag(this,'ally')">Бізнес</span>
+          <span class="tag" onclick="toggleTag(this,'ally')">Церква</span>
+          <span class="tag" onclick="toggleTag(this,'ally')">Профспілки</span>
+          <span class="tag" onclick="toggleTag(this,'ally')">Молодіжні організації</span>
+          <span class="tag" onclick="toggleTag(this,'ally')">Діаспора</span>
+        </div>
+      </div>
+    </div>
+    <button class="ai-btn" onclick="runAI('audience')">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 12c0-2.2 2.7-4 6-4s6 1.8 6 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="5" r="3" stroke="currentColor" stroke-width="1.2"/></svg>
+      Аналіз аудиторії та стратегія впливу
+    </button>
+    <div id="audienceOutput" class="output-box"></div>
+  </div>
+
+  <!-- Step 2 -->
+  <div class="step-content" id="step-2">
+    <div class="section-title">Цілі кампанії</div>
+    <div class="card">
+      <div class="row2">
+        <div class="field">
+          <label>Кінцева ціль</label>
+          <textarea id="mainGoal" placeholder="Що має змінитися в результаті?" style="min-height:70px"></textarea>
+        </div>
+        <div class="field">
+          <label>Часові рамки</label>
+          <select id="timeline">
+            <option value="">Оберіть...</option>
+            <option>1–3 місяці</option>
+            <option>3–6 місяців</option>
+            <option>6–12 місяців</option>
+            <option>1–2 роки</option>
+            <option>Більше 2 років</option>
+          </select>
+        </div>
+      </div>
+      <div class="tag-group">
+        <div class="tag-label">Доступні ресурси</div>
+        <div class="tags">
+          <span class="tag" onclick="toggleTag(this,'resource')">Волонтери</span>
+          <span class="tag" onclick="toggleTag(this,'resource')">Фінансування</span>
+          <span class="tag" onclick="toggleTag(this,'resource')">Медійний партнер</span>
+          <span class="tag" onclick="toggleTag(this,'resource')">Юридична підтримка</span>
+          <span class="tag" onclick="toggleTag(this,'resource')">Соцмережі</span>
+          <span class="tag" onclick="toggleTag(this,'resource')">Підтримка депутатів</span>
+        </div>
+      </div>
+    </div>
+    <button class="ai-btn" onclick="runAI('goals')">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2L9.5 6.5H14L10.5 9L12 13.5L8 11L4 13.5L5.5 9L2 6.5H6.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+      Сформулювати SMART-цілі
+    </button>
+    <div id="goalsOutput" class="output-box"></div>
+  </div>
+
+  <!-- Step 3 -->
+  <div class="step-content" id="step-3">
+    <div class="section-title">Стратегія та меседжі</div>
+    <div class="card">
+      <div class="field">
+        <label>Ключовий меседж (необов'язково)</label>
+        <textarea id="keyMessage" placeholder="Головна ідея кампанії — або залиште порожнім, ШІ запропонує" style="min-height: 60px;"></textarea>
+      </div>
+      <div class="tag-group">
+        <div class="tag-label">Тактики впливу</div>
+        <div class="tags">
+          <span class="tag" onclick="toggleTag(this,'tactic')">Петиції</span>
+          <span class="tag" onclick="toggleTag(this,'tactic')">Публічні заходи</span>
+          <span class="tag" onclick="toggleTag(this,'tactic')">Соцмедіа кампанія</span>
+          <span class="tag" onclick="toggleTag(this,'tactic')">Зустрічі з ЛПР</span>
+          <span class="tag" onclick="toggleTag(this,'tactic')">Медіа-матеріали</span>
+          <span class="tag" onclick="toggleTag(this,'tactic')">Дослідження та звіти</span>
+          <span class="tag" onclick="toggleTag(this,'tactic')">Коаліційна робота</span>
+          <span class="tag" onclick="toggleTag(this,'tactic')">Судові позови</span>
+        </div>
+      </div>
+    </div>
+    <button class="ai-btn" onclick="runAI('strategy')">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="2" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="2" y="9" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M9 11.5h5M11.5 9v5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      Розробити стратегію та меседжі
+    </button>
+    <div id="strategyOutput" class="output-box"></div>
+  </div>
+
+  <!-- Step 4 -->
+  <div class="step-content" id="step-4">
+    <div class="section-title">Повний план кампанії</div>
+    <div class="card" style="background: #f0f7f3; border-color: #b3dfc3;">
+      <p style="font-size: 14px; color: #2a6b45; line-height: 1.6;">Заповніть попередні кроки, щоб отримати максимально персоналізований план. ШІ синтезує всі введені дані та створить детальний документ стратегії.</p>
+    </div>
+    <button class="ai-btn" id="fullPlanBtn" onclick="runAI('fullplan')" style="font-weight: 600; border-width: 1.5px;">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M3 8h10M3 12h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      Згенерувати повний план кампанії
+    </button>
+    <div id="fullplanOutput" class="output-box"></div>
+  </div>
+
+  <div class="nav-btns">
+    <button class="nav-btn" id="prevBtn" onclick="prevStep()" style="display:none">← Назад</button>
+    <button class="nav-btn primary" id="nextBtn" onclick="nextStep()">Далі →</button>
+  </div>
+</div>
+
+<script>
+let currentStep = 0;
+const selectedTags = {};
+
+function toggleTag(el, group) {
+  if (!selectedTags[group]) selectedTags[group] = [];
+  if (el.classList.contains('selected')) {
+    el.classList.remove('selected');
+    selectedTags[group] = selectedTags[group].filter(t => t !== el.textContent);
+  } else {
+    el.classList.add('selected');
+    selectedTags[group].push(el.textContent);
+  }
+}
+
+function goStep(n) {
+  document.getElementById('step-' + currentStep).classList.remove('active');
+  document.querySelectorAll('.step-btn')[currentStep].classList.remove('active');
+  currentStep = n;
+  document.getElementById('step-' + currentStep).classList.add('active');
+  document.querySelectorAll('.step-btn')[currentStep].classList.add('active');
+  document.getElementById('progressFill').style.width = ((currentStep + 1) / 5 * 100) + '%';
+  document.getElementById('prevBtn').style.display = currentStep > 0 ? 'block' : 'none';
+  document.getElementById('nextBtn').textContent = currentStep === 4 ? '✓ Готово' : 'Далі →';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function nextStep() { if (currentStep < 4) goStep(currentStep + 1); }
+function prevStep() { if (currentStep > 0) goStep(currentStep - 1); }
+
+function getCtx() {
+  return {
+    problem: document.getElementById('problem').value,
+    domain: (selectedTags['domain'] || []).join(', '),
+    scale: (selectedTags['scale'] || []).join(', '),
+    stakeholders: document.getElementById('stakeholders').value,
+    decisionMakers: document.getElementById('decisionMakers').value,
+    allies: (selectedTags['ally'] || []).join(', '),
+    mainGoal: document.getElementById('mainGoal').value,
+    timeline: document.getElementById('timeline').value,
+    resources: (selectedTags['resource'] || []).join(', '),
+    keyMessage: document.getElementById('keyMessage').value,
+    tactics: (selectedTags['tactic'] || []).join(', '),
+  };
+}
+
+const PROMPTS = {
+  problem: (c) => `Проаналізуй адвокаційну проблему:\nПроблема: ${c.problem || 'не вказана'}\nСфера: ${c.domain || 'не вказана'}\nМасштаб: ${c.scale || 'не вказаний'}\n\nНадай:\n1. Аналіз кореневих причин (3-4 пункти)\n2. Можливі наслідки бездіяльності\n3. Чому ця проблема важлива суспільно\n4. Які дані потрібно зібрати для обґрунтування`,
+
+  audience: (c) => `Проаналізуй аудиторію для адвокаційної кампанії:\nПроблема: ${c.problem || 'не вказана'}\nСтейкхолдери: ${c.stakeholders || 'не вказані'}\nЛПР: ${c.decisionMakers || 'не вказані'}\nСоюзники: ${c.allies || 'не вказані'}\n\nНадай:\n1. Картування стейкхолдерів (прихильники / нейтральні / противники)\n2. Мотивації ключових ЛПР\n3. Стратегія роботи з кожною групою\n4. Потенційна опозиція та як її нейтралізувати`,
+
+  goals: (c) => `Розроби SMART-цілі для кампанії:\nПроблема: ${c.problem || 'не вказана'}\nМета: ${c.mainGoal || 'не вказана'}\nЧас: ${c.timeline || 'не вказаний'}\nРесурси: ${c.resources || 'не вказані'}\n\nНадай:\n1. 3-4 конкретні SMART-цілі\n2. KPI для кожної цілі\n3. Проміжні milestone-и\n4. Критерії успіху`,
+
+  strategy: (c) => `Розроби стратегію та меседжі:\nПроблема: ${c.problem || 'не вказана'}\nАудиторія: ${c.stakeholders || 'не вказана'}\nЛПР: ${c.decisionMakers || 'не вказані'}\nТактики: ${c.tactics || 'не вказані'}\nМеседж (чернетка): ${c.keyMessage || 'розроби самостійно'}\n\nНадай:\n1. Головний меседж кампанії (1-2 речення)\n2. Меседжі для різних аудиторій\n3. Storytelling: яку людську історію розповісти\n4. Тактичний план по фазах\n5. Контент-стратегія для соцмереж`,
+
+  fullplan: (c) => `Розроби повний план адвокаційної кампанії:\n\nПРОБЛЕМА: ${c.problem || 'не вказана'}\nСФЕРА: ${c.domain} | МАСШТАБ: ${c.scale}\nСТЕЙКХОЛДЕРИ: ${c.stakeholders || 'не вказані'}\nЛПР: ${c.decisionMakers || 'не вказані'}\nСОЮЗНИКИ: ${c.allies || 'не вказані'}\nМЕТА: ${c.mainGoal || 'не вказана'}\nЧАС: ${c.timeline || 'не вказаний'}\nРЕСУРСИ: ${c.resources || 'не вказані'}\nТАКТИКИ: ${c.tactics || 'не вказані'}\nМЕСЕДЖ: ${c.keyMessage || 'розроби'}\n\nСтвори структурований план:\n1. РЕЗЮМЕ КАМПАНІЇ (назва, мета, ключовий меседж)\n2. АНАЛІЗ СИТУАЦІЇ\n3. СТРАТЕГІЯ ВПЛИВУ\n4. ПЛАН ДІЙ (фази з конкретними кроками)\n5. КОМУНІКАЦІЙНА СТРАТЕГІЯ\n6. РЕСУРСИ ТА БЮДЖЕТ\n7. РИЗИКИ ТА РЕАГУВАННЯ\n8. ПОКАЗНИКИ УСПІХУ`
+};
+
+async function runAI(type) {
+  const outputId = type + 'Output';
+  const out = document.getElementById(outputId);
+  out.style.display = 'block';
+  out.className = 'output-box loading';
+  out.textContent = 'ШІ аналізує та формує відповідь...';
+
+  const btn = type === 'fullplan' ? document.getElementById('fullPlanBtn') : null;
+  if (btn) { btn.disabled = true; btn.innerHTML = '<div class="spinner"></div> Генерую план...'; }
+
+  const ctx = getCtx();
+  const prompt = PROMPTS[type](ctx);
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: 'Ти досвідчений консультант з адвокаційних кампаній та стратегічних комунікацій. Відповідай виключно українською мовою. Будь конкретним, практичним, структурованим. Уникай загальних фраз.',
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await resp.json();
+    const text = data.content?.map(b => b.text || '').join('\n') || 'Не вдалося отримати відповідь';
+    out.className = 'output-box';
+    out.textContent = text;
+  } catch (e) {
+    out.className = 'output-box';
+    out.textContent = 'Помилка з\'єднання: ' + e.message;
+  }
+
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M3 8h10M3 12h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg> Оновити план';
+  }
+}
+</script>
+</body>
+</html>
